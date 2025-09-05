@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Sala;
+use App\Models\Reserva;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class DashboardController extends Controller
+{
+    public function index()
+    {
+        $user = Auth::user();
+        
+        // Datos comunes
+        $data = [
+            'user' => $user,
+            'salasDisponibles' => Sala::where('estado', 'disponible')->count(),
+            'reservasHoy' => Reserva::whereDate('fecha_inicio', Carbon::today())
+                ->where('estado', 'activa')
+                ->count(),
+        ];
+
+        // Datos específicos por rol
+        switch ($user->role) {
+            case 'admin':
+                return $this->adminDashboard($data);
+            case 'docente':
+                return $this->docenteDashboard($data);
+            case 'estudiante':
+                return $this->estudianteDashboard($data);
+            default:
+                return $this->defaultDashboard($data);
+        }
+    }
+
+    private function adminDashboard($data)
+    {
+        // Estadísticas generales
+        $data['totalSalas'] = Sala::count();
+        $data['totalUsuarios'] = User::count();
+        $data['reservasPendientes'] = Reserva::where('estado', 'pendiente')->count();
+        $data['reservasEsteMes'] = Reserva::whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year)
+            ->count();
+
+        // Salas más utilizadas
+        $data['salasMasUtilizadas'] = Sala::withCount(['reservas' => function($query) {
+            $query->where('estado', 'activa')
+                  ->whereMonth('fecha_inicio', Carbon::now()->month);
+        }])
+        ->orderBy('reservas_count', 'desc')
+        ->take(5)
+        ->get();
+
+        // Reservas recientes
+        $data['reservasRecientes'] = Reserva::with(['usuario', 'sala'])
+            ->orderBy('created_at', 'desc')
+            ->take(5)
+            ->get();
+
+        // Reservas por estado
+        $data['reservasPorEstado'] = [
+            'activas' => Reserva::where('estado', 'activa')->count(),
+            'pendientes' => Reserva::where('estado', 'pendiente')->count(),
+            'canceladas' => Reserva::where('estado', 'cancelada')->count(),
+            'rechazadas' => Reserva::where('estado', 'rechazada')->count(),
+        ];
+
+        return view('dashboards.admin', $data);
+    }
+
+    private function docenteDashboard($data)
+    {
+        $user = $data['user'];
+
+        // Mis reservas
+        $data['misReservas'] = $user->reservas()
+            ->with('sala')
+            ->where('fecha_inicio', '>=', now())
+            ->orderBy('fecha_inicio')
+            ->take(5)
+            ->get();
+
+        // Mis estadísticas
+        $data['misReservasTotal'] = $user->reservas()->count();
+        $data['misReservasActivas'] = $user->reservas()->where('estado', 'activa')->count();
+        $data['misReservasPendientes'] = $user->reservas()->where('estado', 'pendiente')->count();
+
+        // Reserva más próxima
+        $data['proximaReserva'] = $user->reservas()
+            ->with('sala')
+            ->where('fecha_inicio', '>', now())
+            ->orderBy('fecha_inicio')
+            ->first();
+
+        // Salas favoritas (más utilizadas por el usuario)
+        $data['salasFavoritas'] = Sala::withCount(['reservas' => function($query) use ($user) {
+            $query->where('user_id', $user->id)
+                  ->where('estado', 'activa');
+        }])
+        ->having('reservas_count', '>', 0)
+        ->orderBy('reservas_count', 'desc')
+        ->take(3)
+        ->get();
+
+        return view('dashboards.docente', $data);
+    }
+
+    private function estudianteDashboard($data)
+    {
+        $user = $data['user'];
+
+        // Mis reservas
+        $data['misReservas'] = $user->reservas()
+            ->with('sala')
+            ->where('fecha_inicio', '>=', now())
+            ->orderBy('fecha_inicio')
+            ->take(3)
+            ->get();
+
+        // Mis estadísticas
+        $data['misReservasTotal'] = $user->reservas()->count();
+        $data['misReservasActivas'] = $user->reservas()->where('estado', 'activa')->count();
+        $data['misReservasPendientes'] = $user->reservas()->where('estado', 'pendiente')->count();
+
+        // Reserva actual (si está en una sala ahora)
+        $data['reservaActual'] = $user->reservas()
+            ->with('sala')
+            ->where('fecha_inicio', '<=', now())
+            ->where('fecha_fin', '>=', now())
+            ->where('estado', 'activa')
+            ->first();
+
+        // Salas disponibles ahora
+        $data['salasDisponiblesAhora'] = Sala::where('estado', 'disponible')
+            ->whereNotIn('id', function($query) {
+                $query->select('sala_id')
+                    ->from('reservas')
+                    ->where('estado', 'activa')
+                    ->where('fecha_inicio', '<=', now())
+                    ->where('fecha_fin', '>=', now());
+            })
+            ->take(4)
+            ->get();
+
+        return view('dashboards.estudiante', $data);
+    }
+
+    private function defaultDashboard($data)
+    {
+        return view('dashboard', $data);
+    }
+
+    // Métodos adicionales para AJAX
+    public function getReservasCalendario()
+    {
+        $user = Auth::user();
+        
+        if ($user->role === 'admin') {
+            $reservas = Reserva::with(['usuario', 'sala'])
+                ->where('estado', 'activa')
+                ->get();
+        } else {
+            // Para usuarios no administradores, necesitamos cargar explícitamente la relación 'usuario'
+            $reservas = Reserva::with(['usuario', 'sala'])
+                ->where('user_id', $user->id)
+                ->where('estado', 'activa')
+                ->get();
+        }
+
+        return response()->json($reservas->map(function($reserva) {
+            return [
+                'id' => $reserva->id,
+                'title' => $reserva->sala->nombre . ' - ' . $reserva->proposito,
+                'start' => $reserva->fecha_inicio->toISOString(),
+                'end' => $reserva->fecha_fin->toISOString(),
+                'backgroundColor' => $this->getColorByRole($reserva->usuario->role),
+                'borderColor' => $this->getColorByRole($reserva->usuario->role),
+                'usuario' => $reserva->usuario->name,
+                'sala' => $reserva->sala->nombre,
+                'participantes' => $reserva->numero_participantes
+            ];
+        }));
+    }
+
+    private function getColorByRole($role)
+    {
+        return match($role) {
+            'admin' => '#dc3545',     // rojo
+            'docente' => '#007bff',   // azul
+            'estudiante' => '#28a745', // verde
+            default => '#6c757d'      // gris
+        };
+    }
+
+    public function estadisticas()
+    {
+        $user = Auth::user();
+        
+        if ($user->role !== 'admin') {
+            abort(403);
+        }
+
+        $data = [
+            // Estadísticas generales
+            'totalReservas' => Reserva::count(),
+            'reservasHoy' => Reserva::whereDate('created_at', Carbon::today())->count(),
+            'reservasEsteMes' => Reserva::whereMonth('created_at', Carbon::now()->month)->count(),
+            
+            // Reservas por estado
+            'reservasPorEstado' => [
+                'activas' => Reserva::where('estado', 'activa')->count(),
+                'pendientes' => Reserva::where('estado', 'pendiente')->count(),
+                'canceladas' => Reserva::where('estado', 'cancelada')->count(),
+                'rechazadas' => Reserva::where('estado', 'rechazada')->count(),
+            ],
+            
+            // Salas más populares
+            'salasPopulares' => Sala::withCount('reservas')
+                ->orderBy('reservas_count', 'desc')
+                ->take(10)
+                ->get(),
+            
+            // Usuarios más activos
+            'usuariosActivos' => User::withCount('reservas')
+                ->orderBy('reservas_count', 'desc')
+                ->take(10)
+                ->get(),
+            
+            // Uso por mes (últimos 12 meses)
+            'usoPorMes' => $this->getUsoPorMes(),
+            
+            // Uso por día de la semana
+            'usoPorDiaSemana' => $this->getUsoPorDiaSemana(),
+            
+            // Uso por hora del día
+            'usoPorHora' => $this->getUsoPorHora()
+        ];
+
+        return view('admin.estadisticas', $data);
+    }
+
+    private function getUsoPorMes()
+    {
+        $meses = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $fecha = Carbon::now()->subMonths($i);
+            $meses[] = [
+                'mes' => $fecha->format('M Y'),
+                'reservas' => Reserva::whereYear('created_at', $fecha->year)
+                    ->whereMonth('created_at', $fecha->month)
+                    ->count()
+            ];
+        }
+        return $meses;
+    }
+
+    private function getUsoPorDiaSemana()
+    {
+        $dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+        $uso = [];
+        
+        for ($i = 0; $i < 7; $i++) {
+            $uso[] = [
+                'dia' => $dias[$i],
+                'reservas' => Reserva::whereRaw('DAYOFWEEK(fecha_inicio) = ?', [$i + 1])->count()
+            ];
+        }
+        
+        return $uso;
+    }
+
+    private function getUsoPorHora()
+    {
+        $uso = [];
+        
+        for ($hora = 7; $hora <= 22; $hora++) {
+            $uso[] = [
+                'hora' => sprintf('%02d:00', $hora),
+                'reservas' => Reserva::whereRaw('HOUR(fecha_inicio) = ?', [$hora])->count()
+            ];
+        }
+        
+        return $uso;
+    }
+}

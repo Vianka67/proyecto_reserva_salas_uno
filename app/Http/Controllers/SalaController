@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Sala;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class SalaController extends Controller
+{
+    public function index()
+    {
+        $salas = Sala::paginate(12);
+        return view('salas.index', compact('salas'));
+    }
+
+    public function create()
+    {
+        return view('salas.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'codigo' => 'required|string|max:50|unique:salas',
+            'capacidad' => 'required|integer|min:1',
+            'tipo' => 'required|in:aula,laboratorio,auditorio,sala_reunion,biblioteca',
+            'ubicacion' => 'required|string|max:255',
+            'descripcion' => 'nullable|string',
+            'equipamiento' => 'nullable|array',
+            'imagen' => 'nullable|image|max:2048'
+        ]);
+
+        $data = $request->all();
+
+        // Procesar equipamiento
+        if ($request->has('equipamiento')) {
+            $data['equipamiento'] = json_encode($request->equipamiento);
+        }
+
+        // Subir imagen si existe
+        if ($request->hasFile('imagen')) {
+            $data['imagen'] = $request->file('imagen')->store('salas', 'public');
+        }
+
+        Sala::create($data);
+
+        return redirect()->route('salas.index')
+            ->with('success', 'Sala creada exitosamente.');
+    }
+
+    public function show(Sala $sala)
+    {
+        // Obtener reservas de la sala para los próximos 7 días
+        $reservasProximas = $sala->reservas()
+            ->where('fecha_inicio', '>=', now())
+            ->where('fecha_inicio', '<=', now()->addDays(7))
+            ->where('estado', 'activa')
+            ->orderBy('fecha_inicio')
+            ->get();
+
+        return view('salas.show', compact('sala', 'reservasProximas'));
+    }
+
+    public function edit(Sala $sala)
+    {
+        return view('salas.edit', compact('sala'));
+    }
+
+    public function update(Request $request, Sala $sala)
+    {
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'codigo' => 'required|string|max:50|unique:salas,codigo,' . $sala->id,
+            'capacidad' => 'required|integer|min:1',
+            'tipo' => 'required|in:aula,laboratorio,auditorio,sala_reunion,biblioteca',
+            'ubicacion' => 'required|string|max:255',
+            'descripcion' => 'nullable|string',
+            'equipamiento' => 'nullable|array',
+            'estado' => 'required|in:disponible,mantenimiento,inactiva',
+            'imagen' => 'nullable|image|max:2048'
+        ]);
+
+        $data = $request->all();
+
+        // Procesar equipamiento
+        if ($request->has('equipamiento')) {
+            $data['equipamiento'] = json_encode($request->equipamiento);
+        }
+
+        // Subir nueva imagen si existe
+        if ($request->hasFile('imagen')) {
+            // Eliminar imagen anterior
+            if ($sala->imagen) {
+                Storage::disk('public')->delete($sala->imagen);
+            }
+            $data['imagen'] = $request->file('imagen')->store('salas', 'public');
+        }
+
+        $sala->update($data);
+
+        return redirect()->route('salas.index')
+            ->with('success', 'Sala actualizada exitosamente.');
+    }
+
+    public function destroy(Sala $sala)
+    {
+        // Verificar que no tenga reservas activas
+        if ($sala->reservas()->where('estado', 'activa')->exists()) {
+            return redirect()->route('salas.index')
+                ->with('error', 'No se puede eliminar la sala porque tiene reservas activas.');
+        }
+
+        // Eliminar imagen si existe
+        if ($sala->imagen) {
+            Storage::disk('public')->delete($sala->imagen);
+        }
+
+        $sala->delete();
+
+        return redirect()->route('salas.index')
+            ->with('success', 'Sala eliminada exitosamente.');
+    }
+
+    // API para verificar disponibilidad
+    public function verificarDisponibilidad(Request $request, Sala $sala)
+    {
+        $request->validate([
+            'fecha_inicio' => 'required|date',
+            'fecha_fin' => 'required|date|after:fecha_inicio'
+        ]);
+
+        $disponible = $sala->estaDisponible(
+            $request->fecha_inicio,
+            $request->fecha_fin
+        );
+
+        return response()->json([
+            'disponible' => $disponible,
+            'sala' => $sala->nombre
+        ]);
+    }
+
+    // Obtener salas disponibles para un período específico
+    public function salasDisponibles(Request $request)
+    {
+        $request->validate([
+            'fecha_inicio' => 'required|date',
+            'fecha_fin' => 'required|date|after:fecha_inicio',
+            'capacidad_minima' => 'nullable|integer|min:1',
+            'tipo' => 'nullable|in:aula,laboratorio,auditorio,sala_reunion,biblioteca'
+        ]);
+
+        $query = Sala::where('estado', 'disponible');
+
+        // Filtro por capacidad
+        if ($request->capacidad_minima) {
+            $query->where('capacidad', '>=', $request->capacidad_minima);
+        }
+
+        // Filtro por tipo
+        if ($request->tipo) {
+            $query->where('tipo', $request->tipo);
+        }
+
+        $salas = $query->get();
+
+        // Filtrar por disponibilidad
+        $salasDisponibles = $salas->filter(function ($sala) use ($request) {
+            return $sala->estaDisponible($request->fecha_inicio, $request->fecha_fin);
+        });
+
+        return view('salas.disponibles', compact('salasDisponibles'));
+    }
+}

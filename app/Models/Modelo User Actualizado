@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    /** @use HasFactory<\Database\Factories\UserFactory> */
+    use HasFactory, Notifiable;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'role',
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    /**
+     * Relación con reservas (como usuario que reserva)
+     */
+    public function reservas()
+    {
+        return $this->hasMany(Reserva::class);
+    }
+
+    /**
+     * Relación con reservas aprobadas (como admin que aprueba)
+     */
+    public function reservasAprobadas()
+    {
+        return $this->hasMany(Reserva::class, 'aprobado_por');
+    }
+
+    /**
+     * Verificar si el usuario es admin
+     */
+    public function esAdmin()
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Verificar si el usuario es docente
+     */
+    public function esDocente()
+    {
+        return $this->role === 'docente';
+    }
+
+    /**
+     * Verificar si el usuario es estudiante
+     */
+    public function esEstudiante()
+    {
+        return $this->role === 'estudiante';
+    }
+
+    /**
+     * Obtener las reservas activas del usuario
+     */
+    public function reservasActivas()
+    {
+        return $this->reservas()->where('estado', 'activa');
+    }
+
+    /**
+     * Obtener las reservas pendientes del usuario
+     */
+    public function reservasPendientes()
+    {
+        return $this->reservas()->where('estado', 'pendiente');
+    }
+
+    /**
+     * Verificar si el usuario tiene una reserva activa ahora
+     */
+    public function tieneReservaActiva()
+    {
+        return $this->reservas()
+            ->where('estado', 'activa')
+            ->where('fecha_inicio', '<=', now())
+            ->where('fecha_fin', '>=', now())
+            ->exists();
+    }
+
+    /**
+     * Obtener la reserva actual del usuario (si existe)
+     */
+    public function reservaActual()
+    {
+        return $this->reservas()
+            ->with('sala')
+            ->where('estado', 'activa')
+            ->where('fecha_inicio', '<=', now())
+            ->where('fecha_fin', '>=', now())
+            ->first();
+    }
+
+    /**
+     * Scope para usuarios por rol
+     */
+    public function scopePorRol($query, $rol)
+    {
+        return $query->where('role', $rol);
+    }
+
+    /**
+     * Scope para usuarios activos (que han hecho reservas)
+     */
+    public function scopeActivos($query)
+    {
+        return $query->whereHas('reservas');
+    }
+}

@@ -1,0 +1,318 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="h3 mb-3">Dashboard Administrativo</h1>
+        </div>
+    </div>
+
+    <!-- Estadísticas principales -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-primary text-white mb-4">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-uppercase mb-1">Total Salas</div>
+                            <div class="h5 mb-0 font-weight-bold">{{ $totalSalas }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-door-open fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-success text-white mb-4">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-uppercase mb-1">Salas Disponibles</div>
+                            <div class="h5 mb-0 font-weight-bold">{{ $salasDisponibles }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-warning text-white mb-4">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-uppercase mb-1">Reservas Pendientes</div>
+                            <div class="h5 mb-0 font-weight-bold">{{ $reservasPendientes }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-clock fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card bg-info text-white mb-4">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-uppercase mb-1">Reservas Este Mes</div>
+                            <div class="h5 mb-0 font-weight-bold">{{ $reservasEsteMes }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-calendar fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Acciones rápidas -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Acciones Rápidas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('salas.create') }}" class="btn btn-primary btn-block">
+                                <i class="fas fa-plus"></i> Nueva Sala
+                            </a>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('users.create') }}" class="btn btn-success btn-block">
+                                <i class="fas fa-user-plus"></i> Nuevo Usuario
+                            </a>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('reservas.index') }}" class="btn btn-warning btn-block">
+                                <i class="fas fa-list"></i> Ver Reservas
+                            </a>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('reservas.calendario') }}" class="btn btn-info btn-block">
+                                <i class="fas fa-calendar-alt"></i> Calendario
+                            </a>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('dashboard.estadisticas') }}" class="btn btn-secondary btn-block">
+                                <i class="fas fa-chart-bar"></i> Estadísticas
+                            </a>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <a href="{{ route('salas.index') }}" class="btn btn-dark btn-block">
+                                <i class="fas fa-door-open"></i> Gestionar Salas
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Salas más utilizadas -->
+        <div class="col-xl-6 col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-trophy"></i> Salas Más Utilizadas Este Mes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    @if($salasMasUtilizadas->count() > 0)
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Sala</th>
+                                        <th>Tipo</th>
+                                        <th>Reservas</th>
+                                        <th>%</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($salasMasUtilizadas as $sala)
+                                    <tr>
+                                        <td>
+                                            <strong>{{ $sala->nombre }}</strong><br>
+                                            <small class="text-muted">{{ $sala->codigo }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="badge badge-secondary">{{ ucfirst($sala->tipo) }}</span>
+                                        </td>
+                                        <td>{{ $sala->reservas_count }}</td>
+                                        <td>
+                                            <div class="progress" style="height: 10px;">
+                                                <div class="progress-bar" style="width: {{ ($sala->reservas_count / $salasMasUtilizadas->first()->reservas_count) * 100 }}%"></div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <p class="text-muted">No hay datos de uso para este mes.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <!-- Reservas por estado -->
+        <div class="col-xl-6 col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-pie"></i> Reservas por Estado
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-success rounded-circle" style="width: 15px; height: 15px;"></div>
+                                <span class="ml-2">Activas</span>
+                                <span class="ml-auto font-weight-bold">{{ $reservasPorEstado['activas'] }}</span>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-warning rounded-circle" style="width: 15px; height: 15px;"></div>
+                                <span class="ml-2">Pendientes</span>
+                                <span class="ml-auto font-weight-bold">{{ $reservasPorEstado['pendientes'] }}</span>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-danger rounded-circle" style="width: 15px; height: 15px;"></div>
+                                <span class="ml-2">Canceladas</span>
+                                <span class="ml-auto font-weight-bold">{{ $reservasPorEstado['canceladas'] }}</span>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-secondary rounded-circle" style="width: 15px; height: 15px;"></div>
+                                <span class="ml-2">Rechazadas</span>
+                                <span class="ml-auto font-weight-bold">{{ $reservasPorEstado['rechazadas'] }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    @if($reservasPendientes > 0)
+                    <div class="alert alert-warning mt-3 mb-0">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Tienes <strong>{{ $reservasPendientes }}</strong> reservas pendientes de aprobar.
+                        <a href="{{ route('reservas.index') }}?estado=pendiente" class="alert-link">Ver ahora</a>
+                    </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reservas recientes -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-clock"></i> Reservas Recientes
+                    </h5>
+                    <a href="{{ route('reservas.index') }}" class="btn btn-sm btn-primary">Ver todas</a>
+                </div>
+                <div class="card-body">
+                    @if($reservasRecientes->count() > 0)
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Usuario</th>
+                                        <th>Sala</th>
+                                        <th>Fecha/Hora</th>
+                                        <th>Estado</th>
+                                        <th>Creada</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($reservasRecientes as $reserva)
+                                    <tr>
+                                        <td>
+                                            <strong>{{ $reserva->usuario->name }}</strong><br>
+                                            <small class="text-muted">{{ $reserva->usuario->email }}</small>
+                                        </td>
+                                        <td>
+                                            <strong>{{ $reserva->sala->nombre }}</strong><br>
+                                            <small class="text-muted">{{ $reserva->sala->codigo }}</small>
+                                        </td>
+                                        <td>
+                                            {{ $reserva->fecha_inicio->format('d/m/Y H:i') }}<br>
+                                            <small class="text-muted">hasta {{ $reserva->fecha_fin->format('H:i') }}</small>
+                                        </td>
+                                        <td>
+                                            @switch($reserva->estado)
+                                                @case('activa')
+                                                    <span class="badge badge-success">Activa</span>
+                                                    @break
+                                                @case('pendiente')
+                                                    <span class="badge badge-warning">Pendiente</span>
+                                                    @break
+                                                @case('cancelada')
+                                                    <span class="badge badge-danger">Cancelada</span>
+                                                    @break
+                                                @case('rechazada')
+                                                    <span class="badge badge-secondary">Rechazada</span>
+                                                    @break
+                                            @endswitch
+                                        </td>
+                                        <td>
+                                            {{ $reserva->created_at->diffForHumans() }}
+                                        </td>
+                                        <td>
+                                            @if($reserva->estado === 'pendiente')
+                                                <form method="POST" action="{{ route('reservas.aprobar', $reserva) }}" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-success" title="Aprobar">
+                                                        <i class="fas fa-check"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            <a href="{{ route('reservas.show', $reserva) }}" class="btn btn-sm btn-info" title="Ver detalles">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <p class="text-muted">No hay reservas recientes.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@section('scripts')
+<script>
+    // Actualizar datos cada 30 segundos
+    setInterval(function() {
+        // Aquí podrías hacer una llamada AJAX para actualizar las estadísticas
+        // en tiempo real sin recargar la página
+    }, 30000);
+</script>
+@endsection

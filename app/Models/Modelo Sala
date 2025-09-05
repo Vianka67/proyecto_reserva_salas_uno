@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Sala extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'nombre',
+        'codigo',
+        'capacidad',
+        'tipo',
+        'descripcion',
+        'ubicacion',
+        'equipamiento',
+        'estado',
+        'imagen'
+    ];
+
+    // Relación con reservas
+    public function reservas()
+    {
+        return $this->hasMany(Reserva::class);
+    }
+
+    // Verificar disponibilidad de la sala
+    public function estaDisponible($fecha_inicio, $fecha_fin)
+    {
+        return !$this->reservas()
+            ->where('estado', 'activa')
+            ->where(function ($query) use ($fecha_inicio, $fecha_fin) {
+                $query->whereBetween('fecha_inicio', [$fecha_inicio, $fecha_fin])
+                    ->orWhereBetween('fecha_fin', [$fecha_inicio, $fecha_fin])
+                    ->orWhere(function ($q) use ($fecha_inicio, $fecha_fin) {
+                        $q->where('fecha_inicio', '<=', $fecha_inicio)
+                          ->where('fecha_fin', '>=', $fecha_fin);
+                    });
+            })
+            ->exists();
+    }
+
+    // Obtener reservas activas para una fecha específica
+    public function reservasDelDia($fecha)
+    {
+        return $this->reservas()
+            ->whereDate('fecha_inicio', $fecha)
+            ->where('estado', 'activa')
+            ->orderBy('fecha_inicio')
+            ->get();
+    }
+}

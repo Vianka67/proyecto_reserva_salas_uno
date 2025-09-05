@@ -1,0 +1,312 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use App\Models\User;
+use App\Models\Sala;
+use App\Models\Reserva;
+use Illuminate\Support\Facades\Hash;
+use Carbon\Carbon;
+
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // Crear usuarios de prueba
+        $this->crearUsuarios();
+        
+        // Crear salas
+        $this->crearSalas();
+        
+        // Crear algunas reservas de ejemplo
+        $this->crearReservas();
+    }
+
+    private function crearUsuarios()
+    {
+        // Usuario administrador
+        User::create([
+            'name' => 'Administrador',
+            'email' => 'admin@uno.edu.bo',
+            'password' => Hash::make('admin123'),
+            'role' => 'admin',
+        ]);
+
+        // Usuarios docentes
+        $docentes = [
+            ['name' => 'Dr. Juan Carlos Pérez', 'email' => 'jperez@uno.edu.bo'],
+            ['name' => 'Dra. María González', 'email' => 'mgonzalez@uno.edu.bo'],
+            ['name' => 'Ing. Roberto Martínez', 'email' => 'rmartinez@uno.edu.bo'],
+            ['name' => 'Lic. Ana Rodríguez', 'email' => 'arodriguez@uno.edu.bo'],
+        ];
+
+        foreach ($docentes as $docente) {
+            User::create([
+                'name' => $docente['name'],
+                'email' => $docente['email'],
+                'password' => Hash::make('docente123'),
+                'role' => 'docente',
+            ]);
+        }
+
+        // Usuarios estudiantes
+        $estudiantes = [
+            ['name' => 'Carlos Mendoza', 'email' => 'cmendoza@est.uno.edu.bo'],
+            ['name' => 'Laura Vásquez', 'email' => 'lvasquez@est.uno.edu.bo'],
+            ['name' => 'Diego Torres', 'email' => 'dtorres@est.uno.edu.bo'],
+            ['name' => 'Sofia Morales', 'email' => 'smorales@est.uno.edu.bo'],
+            ['name' => 'Andrés Silva', 'email' => 'asilva@est.uno.edu.bo'],
+            ['name' => 'Valeria Campos', 'email' => 'vcampos@est.uno.edu.bo'],
+            ['name' => 'Gabriel Quispe', 'email' => 'gquispe@est.uno.edu.bo'],
+            ['name' => 'Isabella Mamani', 'email' => 'imamani@est.uno.edu.bo'],
+        ];
+
+        foreach ($estudiantes as $estudiante) {
+            User::create([
+                'name' => $estudiante['name'],
+                'email' => $estudiante['email'],
+                'password' => Hash::make('estudiante123'),
+                'role' => 'estudiante',
+            ]);
+        }
+    }
+
+    private function crearSalas()
+    {
+        $salas = [
+            [
+                'nombre' => 'Aula Magna',
+                'codigo' => 'AM-001',
+                'capacidad' => 200,
+                'tipo' => 'auditorio',
+                'descripcion' => 'Auditorio principal para conferencias y eventos académicos',
+                'ubicacion' => 'Edificio Principal - Planta Baja',
+                'equipamiento' => json_encode([
+                    'proyector', 'sistema_audio', 'microfono', 'aire_acondicionado', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Laboratorio de Computación 1',
+                'codigo' => 'LC-101',
+                'capacidad' => 30,
+                'tipo' => 'laboratorio',
+                'descripcion' => 'Laboratorio equipado con 30 computadoras para clases prácticas',
+                'ubicacion' => 'Edificio de Ingeniería - Primer Piso',
+                'equipamiento' => json_encode([
+                    'computadoras', 'proyector', 'pizarra_digital', 'aire_acondicionado', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Laboratorio de Computación 2',
+                'codigo' => 'LC-102',
+                'capacidad' => 25,
+                'tipo' => 'laboratorio',
+                'descripcion' => 'Laboratorio para desarrollo de software y programación',
+                'ubicacion' => 'Edificio de Ingeniería - Primer Piso',
+                'equipamiento' => json_encode([
+                    'computadoras', 'proyector', 'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Aula 201',
+                'codigo' => 'A-201',
+                'capacidad' => 40,
+                'tipo' => 'aula',
+                'descripcion' => 'Aula tradicional para clases teóricas',
+                'ubicacion' => 'Edificio Académico - Segundo Piso',
+                'equipamiento' => json_encode([
+                    'proyector', 'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Aula 202',
+                'codigo' => 'A-202',
+                'capacidad' => 35,
+                'tipo' => 'aula',
+                'descripcion' => 'Aula con equipamiento multimedia',
+                'ubicacion' => 'Edificio Académico - Segundo Piso',
+                'equipamiento' => json_encode([
+                    'proyector', 'sistema_audio', 'pizarra_digital', 'aire_acondicionado', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Aula 301',
+                'codigo' => 'A-301',
+                'capacidad' => 45,
+                'tipo' => 'aula',
+                'descripcion' => 'Aula amplia para clases numerosas',
+                'ubicacion' => 'Edificio Académico - Tercer Piso',
+                'equipamiento' => json_encode([
+                    'proyector', 'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Sala de Reuniones Directiva',
+                'codigo' => 'SR-001',
+                'capacidad' => 12,
+                'tipo' => 'sala_reunion',
+                'descripcion' => 'Sala ejecutiva para reuniones administrativas',
+                'ubicacion' => 'Edificio Administrativo - Segundo Piso',
+                'equipamiento' => json_encode([
+                    'proyector', 'sistema_audio', 'videoconferencia', 'aire_acondicionado', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Sala de Estudio Grupal 1',
+                'codigo' => 'SEG-01',
+                'capacidad' => 8,
+                'tipo' => 'sala_reunion',
+                'descripcion' => 'Sala pequeña para trabajo en grupo',
+                'ubicacion' => 'Biblioteca - Primer Piso',
+                'equipamiento' => json_encode([
+                    'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Sala de Estudio Grupal 2',
+                'codigo' => 'SEG-02',
+                'capacidad' => 6,
+                'tipo' => 'sala_reunion',
+                'descripcion' => 'Sala íntima para estudios grupales',
+                'ubicacion' => 'Biblioteca - Primer Piso',
+                'equipamiento' => json_encode([
+                    'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Sala de Lectura',
+                'codigo' => 'SL-001',
+                'capacidad' => 50,
+                'tipo' => 'biblioteca',
+                'descripcion' => 'Sala silenciosa para estudio individual',
+                'ubicacion' => 'Biblioteca - Segundo Piso',
+                'equipamiento' => json_encode([
+                    'wifi', 'aire_acondicionado'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Laboratorio de Química',
+                'codigo' => 'LQ-001',
+                'capacidad' => 20,
+                'tipo' => 'laboratorio',
+                'descripcion' => 'Laboratorio equipado para prácticas de química',
+                'ubicacion' => 'Edificio de Ciencias - Planta Baja',
+                'equipamiento' => json_encode([
+                    'equipos_laboratorio', 'campana_extractora', 'ducha_emergencia', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ],
+            [
+                'nombre' => 'Laboratorio de Física',
+                'codigo' => 'LF-001',
+                'capacidad' => 25,
+                'tipo' => 'laboratorio',
+                'descripcion' => 'Laboratorio para experimentos de física',
+                'ubicacion' => 'Edificio de Ciencias - Primer Piso',
+                'equipamiento' => json_encode([
+                    'equipos_laboratorio', 'proyector', 'pizarra', 'wifi'
+                ]),
+                'estado' => 'disponible'
+            ]
+        ];
+
+        foreach ($salas as $sala) {
+            Sala::create($sala);
+        }
+    }
+
+    private function crearReservas()
+    {
+        $usuarios = User::where('role', '!=', 'admin')->get();
+        $salas = Sala::all();
+
+        // Crear reservas para los próximos días
+        for ($i = 0; $i < 20; $i++) {
+            $usuario = $usuarios->random();
+            $sala = $salas->random();
+            
+            // Fecha aleatoria en los próximos 14 días
+            $fecha = Carbon::now()->addDays(rand(0, 14));
+            $hora_inicio = $fecha->copy()->setHour(rand(8, 18))->setMinute(0)->setSecond(0);
+            $duracion = rand(1, 3); // 1 a 3 horas
+            $hora_fin = $hora_inicio->copy()->addHours($duracion);
+
+            // Verificar que no haya conflictos
+            $conflicto = Reserva::where('sala_id', $sala->id)
+                ->where('estado', 'activa')
+                ->where(function ($query) use ($hora_inicio, $hora_fin) {
+                    $query->whereBetween('fecha_inicio', [$hora_inicio, $hora_fin])
+                        ->orWhereBetween('fecha_fin', [$hora_inicio, $hora_fin])
+                        ->orWhere(function ($q) use ($hora_inicio, $hora_fin) {
+                            $q->where('fecha_inicio', '<=', $hora_inicio)
+                              ->where('fecha_fin', '>=', $hora_fin);
+                        });
+                })
+                ->exists();
+
+            if (!$conflicto) {
+                $estado = rand(1, 10) <= 8 ? 'activa' : 'pendiente'; // 80% activas, 20% pendientes
+                
+                Reserva::create([
+                    'user_id' => $usuario->id,
+                    'sala_id' => $sala->id,
+                    'fecha_inicio' => $hora_inicio,
+                    'fecha_fin' => $hora_fin,
+                    'proposito' => $this->generarProposito(),
+                    'numero_participantes' => rand(1, min(30, $sala->capacidad)),
+                    'estado' => $estado,
+                    'observaciones' => rand(1, 3) == 1 ? $this->generarObservacion() : null,
+                    'aprobado_por' => $estado === 'activa' ? 1 : null, // Admin ID = 1
+                ]);
+            }
+        }
+    }
+
+    private function generarProposito()
+    {
+        $propositos = [
+            'Clase de programación avanzada',
+            'Reunión de trabajo en equipo',
+            'Estudio grupal para examen final',
+            'Presentación de proyecto',
+            'Taller de desarrollo web',
+            'Sesión de tutoría',
+            'Reunión de coordinación académica',
+            'Práctica de laboratorio',
+            'Seminario de investigación',
+            'Defensa de tesis',
+            'Clase magistral',
+            'Workshop de metodología',
+            'Conferencia estudiantil',
+            'Reunión de planificación',
+            'Curso de capacitación',
+        ];
+
+        return $propositos[array_rand($propositos)];
+    }
+
+    private function generarObservacion()
+    {
+        $observaciones = [
+            'Se requiere proyector funcionando',
+            'Favor verificar conexión a internet',
+            'Necesario aire acondicionado',
+            'Grupo de trabajo interdisciplinario',
+            'Actividad con participación externa',
+            'Requiere equipos especializados',
+        ];
+
+        return $observaciones[array_rand($observaciones)];
+    }
+}
